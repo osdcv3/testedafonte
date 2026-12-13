@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Aplicação inicial Node.js com Express para deploy automatizado",
-  "main": "server.js",
+  "main": "app.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node app.js",
     "dev": "node --watch server.js"
   },
   "engines": {
