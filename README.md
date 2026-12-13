@@ -34,7 +34,7 @@ O servidor usa a variável de ambiente `PORT` quando fornecida pelo ambiente e, 
 
 ## Atualizações pelo Git
 
-Para homologação, conecte/clonе a branch `homologacao` no ambiente de testes. Não use a branch `main` nesse ambiente. Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `homologacao`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
+Para homologação, conecte/clone a branch `homologacao` no ambiente de testes. Não use a branch `main` nesse ambiente. Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `homologacao`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
 
 O GitHub Actions valida a sintaxe em pushes na `homologacao` e em Pull Requests direcionados à `main`; ele não publica automaticamente nem executa SSH/PM2.
 
