@@ -34,9 +34,17 @@ O servidor usa a variável de ambiente `PORT` quando fornecida pelo ambiente e, 
 
 ## Atualizações pelo Git
 
-Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `main`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
+Para homologação, conecte/clonе a branch `homologacao` no ambiente de testes. Não use a branch `main` nesse ambiente. Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `homologacao`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
 
-O GitHub Actions deste repositório valida a sintaxe a cada push; ele não tenta abrir SSH nem executar PM2 na hospedagem compartilhada.
+O GitHub Actions valida a sintaxe em pushes na `homologacao` e em Pull Requests direcionados à `main`; ele não publica automaticamente nem executa SSH/PM2.
+
+## Fluxo de branches e autorização
+
+- `homologacao`: branch de trabalho e testes. Novas alterações devem ser enviadas primeiro para cá.
+- `main`: branch de produção. Não envie commits diretamente para ela.
+- Para promover uma versão, abra um Pull Request de `homologacao` para `main`, revise as alterações e só então autorize a mesclagem.
+- A proteção da `main` deve exigir Pull Request e bloquear pushes diretos. Configure isso em **Settings → Rules → Rulesets** (ou **Branches → Add branch protection rule**) com alvo `main` e a regra **Require a pull request before merging**.
+- Não habilite deploy automático de produção antes da aprovação/mesclagem do Pull Request.
 
 ## Segurança
 
