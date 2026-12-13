@@ -1,0 +1,62 @@
+name: Deploy Node.js
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validar sintaxe
+        run: node --check server.js
+
+      - name: Implantar no servidor via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_DIR: ${{ secrets.APP_DIR }}
+          REPOSITORY: https://github.com/osdcv3/testedafonte.git
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          envs: APP_DIR,REPOSITORY
+          script: |
+            set -e
+            if [ -z "$APP_DIR" ]; then
+              echo "Configure o secret APP_DIR no GitHub."
+              exit 1
+            fi
+
+            mkdir -p "$(dirname "$APP_DIR")"
+
+            if [ -d "$APP_DIR/.git" ]; then
+              git -C "$APP_DIR" fetch origin main
+              git -C "$APP_DIR" reset --hard origin/main
+            else
+              git clone --branch main "$REPOSITORY" "$APP_DIR"
+            fi
+
+            cd "$APP_DIR"
+            npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+            if command -v pm2 >/dev/null 2>&1; then
+              pm2 start server.js --name testedafonte --update-env || pm2 restart testedafonte --update-env
+              pm2 save
+            else
+              echo "PM2 não está instalado. Instale PM2 no servidor antes do deploy."
+              exit 1
+            fi
