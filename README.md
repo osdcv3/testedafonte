@@ -1,58 +1,49 @@
 # testedafonte
 
-Aplicação inicial em Node.js com Express e deploy automatizado via GitHub Actions por SSH.
+Aplicação inicial em Node.js com Express, preparada para hospedagem compartilhada da HeavyHost usando cPanel e Setup Node.js App.
 
-## Requisitos
+## Arquivos principais
 
-- Node.js 20 ou superior
-- npm
-- Em produção: servidor Linux com SSH, Git e PM2
+- `app.js`: arquivo de inicialização indicado no cPanel.
+- `server.js`: servidor Express e rotas.
+- `package.json`: dependências e comando de inicialização.
+- `.env.example`: exemplo de variáveis de ambiente.
 
-## Executar localmente
+## Publicação na HeavyHost (cPanel)
 
-```bash
-npm install
-npm start
-```
+1. No cPanel, abra **Setup Node.js App** (ou **Aplicações Node.js**).
+2. Crie uma aplicação e selecione uma versão Node.js compatível com o projeto (Node.js 20 ou superior).
+3. Defina o modo como **Production**.
+4. Escolha o domínio/subdomínio e informe um diretório de aplicação, por exemplo `testedafonte`.
+5. Defina o arquivo de inicialização como `app.js`.
+6. Salve/crie a aplicação.
+7. Use **Git Version Control** no cPanel para clonar o repositório `https://github.com/osdcv3/testedafonte.git` para o diretório configurado, ou clone via SSH se preferir e se o recurso estiver disponível.
+8. No terminal da aplicação, execute o comando de instalação de dependências indicado pelo próprio cPanel. Normalmente, use `npm install` ou o botão **Run NPM Install**.
+9. No painel Setup Node.js App, execute **Restart** para reiniciar a aplicação.
 
-A aplicação inicia na porta 3000 por padrão. Defina `PORT` para alterar.
+O cPanel pode gerar ou configurar arquivos próprios para integrar a aplicação ao Passenger. Não apague o `.htaccess` criado pelo painel.
 
-- `/`: informa o estado básico da aplicação.
-- `/health`: endpoint de verificação de saúde.
+## Configuração
 
-## Preparar o servidor
+O servidor usa a variável de ambiente `PORT` quando fornecida pelo ambiente e, como fallback local, a porta 3000. Configure outras variáveis no painel da aplicação, não diretamente no código.
 
-No servidor Linux, instale Node.js, Git e PM2. Exemplo:
+## Rotas iniciais
 
-```bash
-npm install --global pm2
-```
+- `/`: informa que a aplicação está online.
+- `/health`: retorna o estado básico e o tempo de atividade.
 
-O usuário SSH usado pelo deploy precisa ter permissão para criar/atualizar o diretório da aplicação e executar npm e pm2.
+## Atualizações pelo Git
 
-## Configurar o GitHub Actions
+Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `main`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
 
-No repositório, acesse **Settings → Secrets and variables → Actions → New repository secret** e cadastre:
+O GitHub Actions deste repositório valida a sintaxe a cada push; ele não tenta abrir SSH nem executar PM2 na hospedagem compartilhada.
 
-| Secret | Conteúdo |
-| --- | --- |
-| `SERVER_HOST` | IP ou domínio do servidor |
-| `SERVER_USER` | Usuário SSH |
-| `SERVER_SSH_KEY` | Chave privada SSH desse usuário |
-| `SERVER_PORT` | Porta SSH (opcional; padrão 22) |
-| `APP_DIR` | Caminho absoluto da aplicação, por exemplo `/var/www/testedafonte` |
+## Segurança
 
-Nunca coloque senhas, chaves privadas ou arquivos `.env` no repositório.
+- Não envie `.env`, senhas, tokens ou chaves privadas para o GitHub.
+- Configure variáveis sensíveis na área de ambiente do Setup Node.js App.
+- Faça backup antes de substituir arquivos de uma aplicação já existente.
 
-## Deploy
+## Observação
 
-Depois de configurar os secrets e preparar o servidor, cada push na branch `main` executa o workflow **Deploy Node.js**. Também é possível iniciá-lo em **Actions → Deploy Node.js → Run workflow**.
-
-O workflow atualiza o checkout remoto, instala dependências de produção e reinicia o processo `testedafonte` com PM2.
-
-## Observações importantes
-
-- Este repositório contém somente uma aplicação inicial de exemplo; não inclui ainda as funcionalidades específicas do seu sistema.
-- O workflow pressupõe um servidor Linux com acesso SSH e PM2. Hostinger compartilhada/cPanel pode exigir outro método de publicação.
-- O primeiro deploy cria o diretório de destino. Garanta que o usuário SSH tenha permissão para gravar nele.
-- Configure domínio, proxy reverso (por exemplo Nginx) e HTTPS no servidor conforme sua hospedagem.
+Este repositório é uma estrutura inicial funcional de exemplo. As funcionalidades específicas do seu sistema ainda precisam ser implementadas.
