@@ -2,7 +2,7 @@ name: Validar aplicação Node.js
 
 on:
   push:
-    branches: [main]
+    branches: [homologacao, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
