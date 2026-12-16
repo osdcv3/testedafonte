@@ -28,5 +28,5 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(port, "0.0.0.0", () => {
-  console.log(`testedafonte iniciado na porta que eu escolhi ${port}`);
+  console.log(`testedafonte iniciado na porta que eu escolhi teste ${port}`);
 });
