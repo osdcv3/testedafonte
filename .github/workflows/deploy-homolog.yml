@@ -1,0 +1,80 @@
+name: Deploy homologação (HeavyHost/cPanel)
+
+on:
+  push:
+    branches:
+      - homolog
+  # Permite testar manualmente em GitHub > Actions > Run workflow,
+  # sem precisar fazer um push novo.
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-homolog
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Atualizar e publicar no cPanel (sem cron, sem shell)
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          CPANEL_REPO_ROOT: ${{ secrets.CPANEL_REPO_ROOT }}
+        run: |
+          set -euo pipefail
+
+          missing=""
+          for name in CPANEL_HOST CPANEL_USER CPANEL_TOKEN CPANEL_REPO_ROOT; do
+            if [ -z "${!name:-}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "Secrets faltando no GitHub:$missing" >&2
+            echo "Crie em Settings > Secrets and variables > Actions." >&2
+            exit 1
+          fi
+
+          call_cpanel() {
+            endpoint="$1"
+            shift
+
+            response=$(curl -sS --max-time 120 -X POST \
+              -H "Authorization: cpanel $CPANEL_USER:$CPANEL_TOKEN" \
+              "$@" \
+              "https://$CPANEL_HOST:2083/execute/$endpoint")
+
+            status=$(printf '%s' "$response" | jq -r '.result.status // empty')
+
+            if [ "$status" != "1" ]; then
+              echo "Falha ao chamar $endpoint. Resposta do cPanel:" >&2
+              printf '%s\n' "$response" >&2
+              exit 1
+            fi
+
+            printf '%s' "$response"
+          }
+
+          echo "1/2 Baixando a branch homolog do GitHub para o cPanel..."
+          call_cpanel "VersionControl/update" \
+            --data-urlencode "repository_root=$CPANEL_REPO_ROOT" \
+            --data-urlencode "branch=homolog" > /dev/null
+          echo "Código atualizado no repositório do cPanel."
+
+          echo "2/2 Enfileirando o deploy (.cpanel.yml)..."
+          deploy_response=$(call_cpanel "VersionControlDeployment/create" \
+            --data-urlencode "repository_root=$CPANEL_REPO_ROOT")
+
+          log_path=$(printf '%s' "$deploy_response" | jq -r '.result.data.log_path // empty')
+          deploy_id=$(printf '%s' "$deploy_response" | jq -r '.result.data.deploy_id // empty')
+
+          echo "Deploy enfileirado no cPanel (deploy_id: ${deploy_id:-?})."
+          if [ -n "$log_path" ]; then
+            echo "Log do deploy no servidor: $log_path"
+            echo "Se algo falhar na cópia, é esse arquivo (ou Git Version Control > Manage > Last Deployment Information) que mostra o erro."
+          fi
+          echo "Atenção: o deploy roda em segundo plano no cPanel."
+          echo "Este workflow verde significa 'cPanel aceitou e enfileirou', não 'site já atualizado'."
+          echo "Confira o subdomínio de homologação alguns segundos depois."
