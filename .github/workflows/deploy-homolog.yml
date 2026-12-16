@@ -3,13 +3,13 @@ name: Deploy homologação (HeavyHost/cPanel)
 on:
   push:
     branches:
-      - homolog
+      - homologacao
   # Permite testar manualmente em GitHub > Actions > Run workflow,
   # sem precisar fazer um push novo.
   workflow_dispatch:
 
 concurrency:
-  group: deploy-homolog
+  group: deploy-homologacao
   cancel-in-progress: false
 
 jobs:
@@ -57,10 +57,10 @@ jobs:
             printf '%s' "$response"
           }
 
-          echo "1/2 Baixando a branch homolog do GitHub para o cPanel..."
+          echo "1/2 Baixando a branch homologacao do GitHub para o cPanel..."
           call_cpanel "VersionControl/update" \
             --data-urlencode "repository_root=$CPANEL_REPO_ROOT" \
-            --data-urlencode "branch=homolog" > /dev/null
+            --data-urlencode "branch=homologacao" > /dev/null
           echo "Código atualizado no repositório do cPanel."
 
           echo "2/2 Enfileirando o deploy (.cpanel.yml)..."
