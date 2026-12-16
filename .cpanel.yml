@@ -1,0 +1,8 @@
+---
+deployment:
+  tasks:
+    # Troque SEU_USUARIO pelo usuário real da conta cPanel na HeavyHost
+    # e confira se esta é mesmo a pasta (document root) do subdomínio de homologação.
+    - export DEPLOYPATH= /home/screativ/repositories/testedafonte
+    - /usr/bin/rsync -a --delete --exclude='.git' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='uploads/' --exclude='.well-known/' --exclude='cgi-bin/' ./ $DEPLOYPATH
+    - /bin/chmod 755 $DEPLOYPATH
