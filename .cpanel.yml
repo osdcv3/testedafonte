@@ -1,5 +1,8 @@
 ---
 deployment:
   tasks:
-    - /bin/mkdir -p /home/screativ/repositories/testedafonte/tmp
-    - /usr/bin/touch /home/screativ/repositories/testedafonte/tmp/restart.txt
+    - export DEPLOYPATH=/home/screativ/ea-podman.d/homologacao.screativ.01/webapp/
+    - /bin/mkdir -p "$DEPLOYPATH"
+    - /usr/bin/rsync -a --exclude='.git' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='node_modules/' --exclude='.htaccess' --exclude='tmp/' ./ "$DEPLOYPATH"
+    - /bin/mkdir -p "${DEPLOYPATH}tmp"
+    - /usr/bin/touch "${DEPLOYPATH}tmp/restart.txt"
