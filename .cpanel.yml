@@ -1,7 +1,83 @@
----
-deployment:
-  tasks:
-    - export DEPLOYPATH=/home/screativ/ea-podman.d/homologacao.screativ.01/webapp/
-    - /bin/mkdir -p "$DEPLOYPATH"
-    - /usr/bin/rsync -a --exclude='.git' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='node_modules/' --exclude='.htaccess' --exclude='tmp/' ./ "$DEPLOYPATH"
-    - /usr/local/cpanel/scripts/ea-podman restart homologacao.screativ.01
+name: Deploy homologação (cPanel WebApp)
+
+on:
+  push:
+    branches: [homologacao]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-homologacao-webapp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Redeploy da aplicação no cPanel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_WEBAPP_NAME: homologacao
+
+    steps:
+      - name: Validar configuração
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          missing=0
+          for name in CPANEL_HOST CPANEL_USER CPANEL_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret ausente: ${name}"
+              missing=1
+            fi
+          done
+
+          if [ "${missing}" -ne 0 ]; then
+            exit 1
+          fi
+
+          case "${CPANEL_HOST}" in
+            http://*|https://*|*/*|*:*)
+              echo "::error::CPANEL_HOST deve conter somente o hostname do servidor, sem protocolo, porta ou caminho."
+              exit 1
+              ;;
+          esac
+
+          if [ "${CPANEL_USER}" != "screativ" ]; then
+            echo "::error::CPANEL_USER deve ser: screativ"
+            exit 1
+          fi
+
+      - name: Solicitar redeploy da aplicação
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Solicitando redeploy da aplicação ${CPANEL_WEBAPP_NAME}..."
+
+          response="$(
+            curl --fail-with-body --silent --show-error \
+              --connect-timeout 15 \
+              --max-time 120 \
+              --request POST \
+              --header "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+              --data-urlencode "name=${CPANEL_WEBAPP_NAME}" \
+              "https://${CPANEL_HOST}:2083/execute/WebApp/redeploy"
+          )"
+
+          status="$(printf '%s' "${response}" | jq -r '.result.status // .status // empty')"
+
+          if [ "${status}" != "1" ]; then
+            echo "::error::Falha ao solicitar o redeploy. Resposta do cPanel:"
+            printf '%s\n' "${response}" >&2
+            exit 1
+          fi
+
+          echo "Redeploy solicitado com sucesso."
+          printf '%s\n' "${response}" | jq .
+          echo "O cPanel vai puxar a branch configurada, reconstruir e reiniciar a aplicação em segundo plano."
