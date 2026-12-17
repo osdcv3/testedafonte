@@ -1,8 +1,10 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/screativ/repositories/testedafonte
-    - /bin/mkdir -p $DEPLOYPATH
-    - /usr/bin/rsync -a --delete --exclude='.git' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='node_modules/' --exclude='.htaccess' --exclude='tmp/' ./ $DEPLOYPATH
-    - /bin/mkdir -p ${DEPLOYPATH}tmp
-    - /usr/bin/touch ${DEPLOYPATH}tmp/restart.txt
+    - export DEPLOYPATH=/home/screativ/testedafonte/
+    - /bin/mkdir -p "$DEPLOYPATH"
+    - /usr/bin/rsync -a --delete --exclude='.git' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='node_modules/' --exclude='.htaccess' --exclude='tmp/' ./ "$DEPLOYPATH"
+    - /bin/mkdir -p "${DEPLOYPATH}tmp"
+    - /usr/bin/touch "${DEPLOYPATH}tmp/restart.txt"
+    - /bin/mkdir -p /home/screativ/repositories/testedafonte/tmp
+    - /usr/bin/touch /home/screativ/repositories/testedafonte/tmp/restart.txt
