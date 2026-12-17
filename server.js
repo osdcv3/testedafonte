@@ -10,6 +10,7 @@ app.get("/", (_req, res) => {
   res.status(200).json({
     name: "testedafonte",
     author: "Joaquim Zim",
+    year: 2026,
     status: "online",
     message: "API Node.js funcionando."
   });
