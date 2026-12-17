@@ -1,4 +1,4 @@
-name: Deploy homologação (cPanel)
+name: Deploy homologação (cPanel WebApp)
 
 on:
   push:
@@ -9,19 +9,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-homologacao
+  group: deploy-homologacao-webapp
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Atualizar repositório e implantar no cPanel
+    name: Redeploy da aplicação no cPanel
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
       CPANEL_USER: ${{ secrets.CPANEL_USER }}
       CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-      CPANEL_REPO_ROOT: ${{ secrets.CPANEL_REPO_ROOT }}
+      CPANEL_WEBAPP_NAME: homologacao
+
     steps:
       - name: Validar configuração
         shell: bash
@@ -29,7 +30,7 @@ jobs:
           set -euo pipefail
 
           missing=0
-          for name in CPANEL_HOST CPANEL_USER CPANEL_TOKEN CPANEL_REPO_ROOT; do
+          for name in CPANEL_HOST CPANEL_USER CPANEL_TOKEN; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Secret ausente: ${name}"
               missing=1
@@ -52,58 +53,31 @@ jobs:
             exit 1
           fi
 
-          if [ "${CPANEL_REPO_ROOT}" != "/home/screativ/repositories/testedafonte" ]; then
-            echo "::error::CPANEL_REPO_ROOT deve ser: /home/screativ/repositories/testedafonte"
-            exit 1
-          fi
-
-      - name: Atualizar branch e executar deploy no cPanel
+      - name: Solicitar redeploy da aplicação
         shell: bash
         run: |
           set -euo pipefail
 
-          call_cpanel() {
-            local endpoint="$1"
-            shift
+          echo "Solicitando redeploy da aplicação ${CPANEL_WEBAPP_NAME}..."
 
-            local response
-            response="$(
-              curl --fail-with-body --silent --show-error \
-                --connect-timeout 15 \
-                --max-time 120 \
-                --request POST \
-                --header "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-                --data-urlencode "repository_root=${CPANEL_REPO_ROOT}" \
-                "$@" \
-                "https://${CPANEL_HOST}:2083/execute/${endpoint}"
-            )"
+          response="$(
+            curl --fail-with-body --silent --show-error \
+              --connect-timeout 15 \
+              --max-time 120 \
+              --request POST \
+              --header "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+              --data-urlencode "name=${CPANEL_WEBAPP_NAME}" \
+              "https://${CPANEL_HOST}:2083/execute/WebApp/redeploy"
+          )"
 
-            local status
-            status="$(printf '%s' "${response}" | jq -r '.result.status // .status // empty')"
+          status="$(printf '%s' "${response}" | jq -r '.result.status // .status // empty')"
 
-            if [ "${status}" != "1" ]; then
-              echo "::error::Falha ao chamar ${endpoint}. Resposta do cPanel:"
-              printf '%s\n' "${response}" >&2
-              return 1
-            fi
-
-            printf '%s' "${response}"
-          }
-
-          echo "1/2 Atualizando o repositório do cPanel para a branch homologacao..."
-          call_cpanel "VersionControl/update" \
-            --data-urlencode "branch=homologacao" > /dev/null
-          echo "Repositório atualizado."
-
-          echo "2/2 Solicitando o deploy definido em .cpanel.yml..."
-          deploy_response="$(call_cpanel "VersionControlDeployment/create")"
-
-          log_path="$(printf '%s' "${deploy_response}" | jq -r '.result.data.log_path // .data.log_path // empty')"
-          deploy_id="$(printf '%s' "${deploy_response}" | jq -r '.result.data.deploy_id // .data.deploy_id // empty')"
-
-          echo "Deploy solicitado com sucesso (deploy_id: ${deploy_id:-não informado})."
-          if [ -n "${log_path}" ]; then
-            echo "Log do deploy no servidor: ${log_path}"
+          if [ "${status}" != "1" ]; then
+            echo "::error::Falha ao solicitar o redeploy. Resposta do cPanel:"
+            printf '%s\n' "${response}" >&2
+            exit 1
           fi
-          echo "O deploy roda em segundo plano no cPanel."
-          echo "Confira em Git Version Control > Manage > Last Deployment Information."
+
+          echo "Redeploy solicitado com sucesso."
+          printf '%s\n' "${response}" | jq .
+          echo "O cPanel vai puxar a branch configurada, reconstruir e reiniciar a aplicação em segundo plano."
