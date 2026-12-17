@@ -14,6 +14,7 @@ app.get("/", (_req, res) => {
     animal: "Cavalo",
     animal2: "Galinha",
     animal3: "Porco",
+    animal4: "Macaco",
     status: "online",
     message: "API Node.js funcionando."
   });
