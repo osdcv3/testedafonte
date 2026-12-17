@@ -12,6 +12,7 @@ app.get("/", (_req, res) => {
     author: "Joaquim Zim",
     year: 2026,
     animal: "Cavalo",
+    animal2: "Galinha",
     status: "online",
     message: "API Node.js funcionando."
   });
