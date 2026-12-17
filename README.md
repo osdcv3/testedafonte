@@ -1,57 +1,65 @@
 # testedafonte
 
-Aplicação inicial em Node.js com Express, preparada para hospedagem compartilhada da HeavyHost usando cPanel e Setup Node.js App.
+Aplicação Node.js com Express, preparada para testes e publicação em hospedagem cPanel/Passenger.
 
 ## Arquivos principais
 
-- `app.js`: arquivo de inicialização indicado no cPanel.
+- `app.js`: ponto de entrada indicado no Setup Node.js App.
 - `server.js`: servidor Express e rotas.
-- `package.json`: dependências e comando de inicialização.
-- `.env.example`: exemplo de variáveis de ambiente.
+- `package.json`: dependências e comandos de inicialização.
+- `.cpanel.yml`: tarefas executadas pelo recurso Git Version Control → Deploy do cPanel.
+- `.github/workflows/deploy-homolog.yml`: atualiza o repositório conectado ao cPanel e solicita o deploy da branch de homologação.
 
-## Publicação na HeavyHost (cPanel)
+## Aplicação Node.js no cPanel
 
-1. No cPanel, abra **Setup Node.js App** (ou **Aplicações Node.js**).
-2. Crie uma aplicação e selecione uma versão Node.js compatível com o projeto (Node.js 20 ou superior).
-3. Defina o modo como **Production**.
-4. Escolha o domínio/subdomínio e informe um diretório de aplicação, por exemplo `testedafonte`.
-5. Defina o arquivo de inicialização como `app.js`.
-6. Salve/crie a aplicação.
-7. Use **Git Version Control** no cPanel para clonar o repositório `https://github.com/osdcv3/testedafonte.git` para o diretório configurado, ou clone via SSH se preferir e se o recurso estiver disponível.
-8. No terminal da aplicação, execute o comando de instalação de dependências indicado pelo próprio cPanel. Normalmente, use `npm install` ou o botão **Run NPM Install**.
-9. No painel Setup Node.js App, execute **Restart** para reiniciar a aplicação.
+1. Crie a aplicação no **Setup Node.js App**, usando Node.js 20 ou superior.
+2. Configure o arquivo de inicialização como `app.js`.
+3. Instale as dependências com o recurso indicado pelo cPanel (por exemplo, **Run NPM Install**).
+4. Configure no painel as variáveis de ambiente necessárias.
+5. Reinicie a aplicação pelo próprio Setup Node.js App após a configuração inicial.
 
-O cPanel pode gerar ou configurar arquivos próprios para integrar a aplicação ao Passenger. Não apague o `.htaccess` criado pelo painel.
+O servidor usa `process.env.PORT` quando a hospedagem fornece uma porta. Para execução local, o fallback é **3200**. Em hospedagem gerenciada, não force a porta 3200 se o painel fornecer outra.
 
-## Configuração
+## Rotas
 
-O servidor usa a variável de ambiente `PORT` quando fornecida pelo ambiente e, como fallback local, a porta 3000. Configure outras variáveis no painel da aplicação, não diretamente no código.
+- `/`: retorna o nome da aplicação, o autor, o status e uma mensagem.
+- `/health`: retorna o estado básico, o tempo de atividade e o horário da verificação.
 
-## Rotas iniciais
+## Deploy de homologação pelo GitHub Actions
 
-- `/`: informa que a aplicação está online.
-- `/health`: retorna o estado básico e o tempo de atividade.
+O workflow `.github/workflows/deploy-homolog.yml` é acionado por push na branch **`homologacao`** ou manualmente pelo GitHub Actions. Ele:
 
-## Atualizações pelo Git
+1. verifica se os quatro Secrets necessários existem;
+2. chama a API do cPanel para atualizar o repositório indicado pela variável `CPANEL_REPO_ROOT` para a branch `homologacao`;
+3. solicita ao cPanel a execução do deploy definido em `.cpanel.yml`.
 
-Para homologação, conecte/clone a branch `homologacao` no ambiente de testes. Não use a branch `main` nesse ambiente. Depois de conectar/clonar o repositório, use **Git Version Control → Pull or Deploy** no cPanel para buscar novos commits da branch `homologacao`. Depois, execute a instalação de dependências caso o `package.json` tenha mudado e reinicie a aplicação no Setup Node.js App.
+O workflow não usa SSH nem PM2. Um workflow concluído com sucesso confirma que o cPanel aceitou as solicitações; como o deploy do cPanel é executado em segundo plano, confira também o resultado em **Git Version Control → Manage → Last Deployment Information** e os logs indicados pelo cPanel.
 
-O GitHub Actions valida a sintaxe em pushes na `homologacao` e em Pull Requests direcionados à `main`; ele não publica automaticamente nem executa SSH/PM2.
+### Secrets necessários
 
-## Fluxo de branches e autorização
+Cadastre em **Settings → Secrets and variables → Actions**:
 
-- `homologacao`: branch de trabalho e testes. Novas alterações devem ser enviadas primeiro para cá.
-- `main`: branch de produção. Não envie commits diretamente para ela.
-- Para promover uma versão, abra um Pull Request de `homologacao` para `main`, revise as alterações e só então autorize a mesclagem.
-- A proteção da `main` deve exigir Pull Request e bloquear pushes diretos. Configure isso em **Settings → Rules → Rulesets** (ou **Branches → Add branch protection rule**) com alvo `main` e a regra **Require a pull request before merging**.
-- Não habilite deploy automático de produção antes da aprovação/mesclagem do Pull Request.
+- `CPANEL_HOST`: hostname do servidor cPanel, sem protocolo e sem caminho.
+- `CPANEL_USER`: usuário da conta cPanel.
+- `CPANEL_TOKEN`: token de API criado no cPanel.
+- `CPANEL_REPO_ROOT`: caminho absoluto, na conta cPanel, da raiz do repositório Git conectado.
 
-## Segurança
+Nunca coloque tokens, senhas ou arquivos `.env` no código ou em commits.
 
-- Não envie `.env`, senhas, tokens ou chaves privadas para o GitHub.
-- Configure variáveis sensíveis na área de ambiente do Setup Node.js App.
-- Faça backup antes de substituir arquivos de uma aplicação já existente.
+### Atenção ao caminho de publicação
+
+O arquivo `.cpanel.yml` atualmente define o destino como `/home/screativ/testedafonte/`. Esse caminho precisa corresponder ao diretório real da aplicação na sua conta HeavyHost. Confirme o usuário e o caminho no cPanel antes de executar o deploy. Se o caminho estiver incorreto, o workflow poderá atualizar o clone, mas os arquivos poderão ser copiados para o local errado.
+
+O `.cpanel.yml` também exclui `.env`, `node_modules`, `.htaccess`, `.git` e a própria pasta `.github` da cópia de publicação. Não remova o `.htaccess` gerenciado pelo cPanel.
+
+## Fluxo de branches
+
+- **`homologacao`**: branch de desenvolvimento, correções e testes. Os pushes nela podem iniciar o deploy de homologação.
+- **`main`**: branch de produção. Não faça commits diretamente nela.
+- A promoção deve ocorrer somente por Pull Request de `homologacao` para `main`, depois da revisão e autorização explícita.
+
+A proteção da `main` precisa ser configurada nas regras do repositório para exigir Pull Request e bloquear atualizações diretas. A configuração dessa proteção não é feita por este workflow e ainda precisa ser conferida nas configurações do GitHub.
 
 ## Observação
 
-Este repositório é uma estrutura inicial funcional de exemplo. As funcionalidades específicas do seu sistema ainda precisam ser implementadas.
+Este repositório contém uma estrutura inicial de exemplo. Antes de considerar a aplicação pronta para produção, valide as funcionalidades reais, as variáveis de ambiente e o caminho de publicação na hospedagem.
